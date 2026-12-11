@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Task Tracker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef4fc; color: #152a44; font: 1rem/1.55 system-ui, sans-serif; }
+    main { width: min(100% - 2rem, 42rem); margin: clamp(1rem, 8vw, 5rem) auto; padding: clamp(1.15rem, 5vw, 2.25rem); border-radius: 1.25rem; background: white; box-shadow: 0 12px 44px #183d6515; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 6vw, 2.6rem); line-height: 1.1; }
+    h2 { font-size: 1.3rem; margin: 1.5rem 0 .5rem; }
+    p { color: #41536b; margin: .75rem 0; }
+    form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: .75rem; margin-top: 1.5rem; }
+    label { display: block; font-weight: 650; }
+    input[type=text] { display: block; width: 100%; margin-top: .35rem; border: 1px solid #8393aa; border-radius: .55rem; padding: .65rem .75rem; font: inherit; }
+    button { border: 0; border-radius: .55rem; background: #174ba3; color: white; padding: .7rem 1rem; font: inherit; cursor: pointer; }
+    button:hover { background: #123875; }
+    :focus-visible { outline: 3px solid #376ee0; outline-offset: 3px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-top: 1px solid #dce4ee; padding: .6rem 0; }
+    li label { display: flex; gap: .6rem; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+    input:checked + span { text-decoration: line-through; color: #41536b; }
+    .remove { background: #edf2fb; color: #153765; }
+    .remove:hover { background: #dbe7fc; }
+    #storage-warning { color: #8a3415; }
+    @media (max-width: 30rem) { form { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Student Task Tracker</h1>
+  <p>Keep your assignments and revision tasks in one place.</p>
+  <form id="task-form">
+    <label>Task name
+      <input id="task-name" type="text" placeholder="Read DBMS notes" required maxlength="120">
+    </label>
+    <button type="submit">Add task</button>
+  </form>
+  <p id="storage-warning" role="status" hidden>Browser storage is unavailable. Tasks may be lost when you close this page.</p>
+  <h2>My tasks</h2>
+  <p id="progress" aria-live="polite"></p>
+  <ul id="task-list"></ul>
+</main>
+<script>
+  const storageKey = "student-task-tracker-v1";
+  const form = document.querySelector("#task-form");
+  const taskName = document.querySelector("#task-name");
+  const taskList = document.querySelector("#task-list");
+  const progress = document.querySelector("#progress");
+  const storageWarning = document.querySelector("#storage-warning");
+  let tasks = [];
+
+  try {
+    tasks = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  } catch {
+    storageWarning.hidden = false;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(tasks));
+    } catch {
+      storageWarning.hidden = false;
+    }
+  }
+
+  function updateProgress() {
+    const completed = tasks.filter(task => task.done).length;
+    progress.textContent = tasks.length
+      ? completed + " of " + tasks.length + " tasks complete"
+      : "No tasks yet. Add one to get started.";
+  }
+
+  function addRow(task) {
+    const row = document.createElement("li");
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    const title = document.createElement("span");
+    const remove = document.createElement("button");
+
+    checkbox.type = "checkbox";
+    checkbox.checked = task.done;
+    title.textContent = task.name;
+    remove.type = "button";
+    remove.className = "remove";
+    remove.textContent = "Delete";
+    remove.setAttribute("aria-label", "Delete " + task.name);
+
+    checkbox.addEventListener("change", () => {
+      task.done = checkbox.checked;
+      save();
+      updateProgress();
+    });
+    remove.addEventListener("click", () => {
+      tasks = tasks.filter(item => item !== task);
+      row.remove();
+      save();
+      updateProgress();
+      taskName.focus();
+    });
+
+    label.append(checkbox, title);
+    row.append(label, remove);
+    taskList.append(row);
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const name = taskName.value.trim();
+    if (!name) {
+      taskName.setCustomValidity("Enter a task name.");
+      taskName.reportValidity();
+      return;
+    }
+
+    const task = { name, done: false };
+    tasks.push(task);
+    addRow(task);
+    save();
+    updateProgress();
+    form.reset();
+    taskName.focus();
+  });
+
+  taskName.addEventListener("input", () => taskName.setCustomValidity(""));
+  tasks.forEach(addRow);
+  updateProgress();
+</script>
+</body>
+</html>
